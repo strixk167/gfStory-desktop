@@ -14,6 +14,7 @@ import {
 
 const props = defineProps<{
   chunk?: string,
+  saveKey?: string,
 
   loading?: boolean,
   menuButton?: boolean,
@@ -26,8 +27,16 @@ const emit = defineEmits<{
   (event: 'text'): void,
 }>();
 
-const story = new StoryInterpreter();
+let story = new StoryInterpreter();
+let loadVersion = 0;
 let backgroundMusic: HTMLAudioElement | null = null;
+let musicUrl = '';
+let replaying = false;
+let steps: (number | null)[] = [];
+function saveProgress() {
+  if (!props.saveKey || replaying) return;
+  try { localStorage.setItem('gfstory-progress-v1', JSON.stringify({ story: props.saveKey, steps })); } catch (_) { /* storage unavailable */ }
+}
 const background = ref('');
 const classes = ref<string[]>([]);
 const style = ref<string>('cover');
@@ -67,6 +76,8 @@ function updateClasses(classString: string) {
 }
 
 function updateAudio(audio: string) {
+  musicUrl = audio;
+  if (replaying) return;
   if (backgroundMusic !== null) {
     backgroundMusic.pause();
     backgroundMusic = null;
@@ -81,6 +92,7 @@ function updateAudio(audio: string) {
 }
 
 function playAudio(audio: string) {
+  if (replaying) return;
   const sePlayer = new Audio(audio);
   sePlayer.loop = false;
   try {
@@ -118,7 +130,7 @@ function updateLine(line: string, tags: Tags) {
   });
 }
 
-function nextLine(option?: number) {
+function nextLine(option?: number, record = true) {
   if (showingHistory.value) {
     showingHistory.value = undefined;
     return;
@@ -127,6 +139,10 @@ function nextLine(option?: number) {
     return;
   }
 
+  if (record && !replaying) {
+    steps.push(option ?? null);
+    saveProgress();
+  }
   let l = story.next(option);
   while (l) {
     if ((l as SelectLine).select) {
@@ -171,7 +187,18 @@ async function updateStory(chunk?: string) {
   if (s.trim() === '') {
     return;
   }
+  const version = ++loadVersion;
+  const nextStory = new StoryInterpreter();
   preloading.value = true;
+  const selectedKey = props.saveKey;
+  let savedSteps: (number | null)[] = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem('gfstory-progress-v1') || 'null');
+    if (selectedKey && saved?.story === selectedKey && Array.isArray(saved.steps)) savedSteps = saved.steps;
+  } catch (_) { /* ignore damaged save */ }
+  steps = [];
+  replaying = true;
+  musicUrl = '';
   background.value = '';
   style.value = 'cover';
   classes.value = [];
@@ -185,11 +212,21 @@ async function updateStory(chunk?: string) {
   backgroundMusic?.pause();
   backgroundMusic = null;
   history.splice(0);
-  await story.reload(s);
+  await nextStory.reload(s);
+  if (version !== loadVersion) return;
+  story = nextStory;
   preloading.value = false;
   auto.value = false;
   // autoSpeed.value = 1; // Do not reset autoSpeed
-  nextLine();
+  nextLine(undefined, false);
+  for (const option of savedSteps) {
+    if (option !== null && typeof option !== 'number') break;
+    nextLine(option === null ? undefined : option, false);
+  }
+  steps = savedSteps;
+  replaying = false;
+  updateAudio(musicUrl);
+  saveProgress();
 }
 updateStory(props.chunk);
 watch(() => props.chunk, updateStory);

@@ -18,7 +18,7 @@ export default defineConfig({
   ],
   build: {
     outDir: BUILD_VIEWER ? 'viewer' : 'dist',
-    copyPublicDir: !BUILD_VIEWER,
+    copyPublicDir: !BUILD_VIEWER && process.env.DESKTOP_BUILD !== '1',
     rollupOptions: {
       input: BUILD_VIEWER ? {
         viewer: fileURLToPath(new URL('./viewer.html', import.meta.url)),

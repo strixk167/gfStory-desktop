@@ -22,11 +22,18 @@ import {
 const chunk = ref('');
 const html = ref('');
 const loading = ref(false);
+let storyRequest = 0;
 async function switchStory(path: string) {
+  const request = ++storyRequest;
   loading.value = true;
   try {
-    const markdown = await fetch(path).then((res) => res.text());
-    chunk.value = await compileMarkdown(markdown);
+    const markdown = await fetch(path).then((res) => {
+      if (!res.ok) throw new Error(`剧情文件加载失败：${res.status}`);
+      return res.text();
+    });
+    const compiled = await compileMarkdown(markdown);
+    if (request !== storyRequest) return;
+    chunk.value = compiled;
     html.value = micromark(markdown, {
       allowDangerousHtml: true,
       extensions: [directive()],
@@ -44,7 +51,10 @@ async function switchStory(path: string) {
     });
     loading.value = false;
   } catch (e) {
-    loading.value = false;
+    if (request === storyRequest) {
+      loading.value = false;
+      console.error(e);
+    }
   }
 }
 
@@ -65,7 +75,10 @@ watch(() => value.value, (file) => {
 
 function updateFromLocation() {
   const search = new URLSearchParams(window.location.search);
-  const story = search.get('story');
+  let story = search.get('story');
+  if (!story) {
+    try { story = JSON.parse(localStorage.getItem('gfstory-progress-v1') || 'null')?.story; } catch (_) { /* ignore damaged save */ }
+  }
   if (story && story !== '') {
     value.value = story;
   }
@@ -123,6 +136,7 @@ const showText = ref(false);
         menu-button text-button
         @menu="showMenu = true" @text="showText = true"
         :chunk="chunk"
+        :save-key="value"
         :loading="loading"
       >
       </story-teller>

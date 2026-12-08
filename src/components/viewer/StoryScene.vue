@@ -170,7 +170,6 @@ watch(() => props.history, (history) => {
 </template>
 
 <style>
-@import url('https://fonts.font.im/css2?family=Noto+Sans+SC&display=swap');
 
 .story-background .button-slot {
   position: absolute;
