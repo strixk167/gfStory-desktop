@@ -17,18 +17,7 @@
 
 ## 桌面版说明
 
-资源准备方法请参照下方原项目的开发说明。本仓库不包含游戏剧情、立绘、背景和音频资源；这些资源的获取和再分发须遵守其权利人的许可。自行准备后将故事、图片、音频分别放入 public/stories、public/images、public/audio，并生成 src/assets 下的索引 JSON。全文搜索还需要运行原项目的 build-index。缺失资源会影响对应功能。
-
-Windows 开发环境中，完成上述资源准备并安装依赖后，可用以下命令构建网页并启动桌面窗口：
-
-```powershell
-$env:BUILD_TARGET='viewer'; pnpm exec vite build
-Copy-Item viewer/viewer.html public/viewer.html
-Remove-Item Env:BUILD_TARGET
-$env:DESKTOP_BUILD='1'; pnpm exec vite build
-Remove-Item Env:DESKTOP_BUILD
-pnpm exec electron .
-```
+下载三个压缩包以后解压到同一个文件夹（替换到同名文件）然后点击exe就可以运行啦。
 
 桌面窗口使用本地服务（127.0.0.1:43261），阅读进度保存在本机应用数据中。播放器通过重放已阅读路径恢复场景与分支；未覆盖全部剧情的恢复测试。窗口右上角图钉可切换置顶。原项目未归档内容及缺失资源不会因桌面适配自动补全。
 
